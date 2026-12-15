@@ -149,6 +149,10 @@ The `n8n_data` named volume stores n8n state and credentials. Back it up togethe
 
 Use the GitHub issue forms to report reproducible bugs or propose features. Bugs are labeled `bug`; feature proposals are labeled `enhancement`. Remove credentials, tokens, and personal data before attaching logs or screenshots.
 
+## Community discussions
+
+Use [GitHub Discussions](https://github.com/Harsh241104/git-to-linkden-automation/discussions) for questions, ideas, and conversations that do not need a tracked issue. Use Issues for actionable bugs and feature requests.
+
 ## Sponsorship
 
 Use the repository's **Sponsor** button to support the project through GitHub Sponsors.
