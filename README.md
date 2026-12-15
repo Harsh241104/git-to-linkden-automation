@@ -145,6 +145,14 @@ The `n8n_data` named volume stores n8n state and credentials. Back it up togethe
 - LinkedIn authorization can expire; reconnect the credential when n8n reports an authentication failure.
 - This Compose setup runs on the machine where Docker is running. It will not receive webhooks while that machine or the stack is offline.
 
+## Future plans
+
+- **Project-specific card images:** Let each repository provide a screenshot or logo (for example, `assets/card.png`) and place it into the generated card.
+- **Telegram image replacement and regeneration:** Send the first card and draft to Telegram with options to use it, upload a replacement image, or cancel. If a replacement is uploaded, validate and download it, regenerate the card and preview, then ask for final approval before publishing. Keep the current approval gate; no image or draft should be published without approval.
+- **Stable inbound webhooks:** For reliable GitHub events and Telegram photo replies, use a stable Cloudflare Tunnel URL or hosted n8n. The current quick-tunnel URL is temporary.
+
+The Telegram replacement flow will need an inbound Telegram update to reach n8n. In this Compose setup, that inbound webhook uses `cloudflared` and `N8N_WEBHOOK_URL`; sending messages and images from n8n to Telegram is outbound traffic and does not itself need an inbound tunnel.
+
 ## Issue tracking
 
 Use the GitHub issue forms to report reproducible bugs or propose features. Bugs are labeled `bug`; feature proposals are labeled `enhancement`. Remove credentials, tokens, and personal data before attaching logs or screenshots.
