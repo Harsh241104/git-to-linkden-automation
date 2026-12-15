@@ -1,0 +1,74 @@
+{
+  "name": "Manual Existing Repo Project Spotlight",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Start Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/Harsh241104/voice-enabled-chess",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2",
+      "name": "Fetch Repository Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const repo = $input.first().json;\n\nreturn [{\n  json: {\n    action: 'published',\n    projectShowcase: true,\n    release: {\n      tag_name: 'Project spotlight',\n      prerelease: false,\n      body: ''\n    },\n    repository: {\n      name: repo.name,\n      full_name: repo.full_name,\n      html_url: repo.html_url,\n      description: repo.description || '',\n      topics: Array.isArray(repo.topics) ? repo.topics : [],\n      language: repo.language || ''\n    }\n  }\n}];"
+      },
+      "id": "3",
+      "name": "Build Project Spotlight Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://n8n:5678/webhook/github-release",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "4",
+      "name": "Trigger LinkedIn Draft Pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 300]
+    }
+  ],
+  "connections": {
+    "Start Manually": {
+      "main": [[{ "node": "Fetch Repository Details", "type": "main", "index": 0 }]]
+    },
+    "Fetch Repository Details": {
+      "main": [[{ "node": "Build Project Spotlight Payload", "type": "main", "index": 0 }]]
+    },
+    "Build Project Spotlight Payload": {
+      "main": [[{ "node": "Trigger LinkedIn Draft Pipeline", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

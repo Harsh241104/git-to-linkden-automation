@@ -1,0 +1,12 @@
+{
+  "name": "n8n-card-generator",
+  "version": "1.0.0",
+  "description": "Free local SVG-to-PNG project and release card service",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

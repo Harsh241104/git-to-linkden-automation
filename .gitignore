@@ -1,0 +1,15 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Personal setup notes
+steps.md
+
+# Local runtime data
+n8n_data/
+*.log
+
+# Node dependencies
+node_modules/
+card-generator/node_modules/

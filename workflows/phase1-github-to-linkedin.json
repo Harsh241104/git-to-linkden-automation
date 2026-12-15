@@ -1,0 +1,559 @@
+{
+  "name": "Phase 1: GitHub Release to LinkedIn (Build in Public)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "github-release",
+        "options": {}
+      },
+      "id": "1",
+      "name": "GitHub Release Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "github-release-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.action }}",
+              "operation": "equals",
+              "value2": "published"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Only Published Releases",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $json.body.repository.full_name }}/readme",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github.raw+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3",
+      "name": "Fetch GitHub README",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: `You are a developer ghostwriter helping an engineering student and indie builder share projects and attract feedback.\n\nProject spotlight mode: ${$('GitHub Release Webhook').item.json.body.projectShowcase === true}\n\nIf this is a project spotlight:\n- Write a Project Spotlight LinkedIn post under 800 characters: hook, what the project does, factual features, technology, usefulness, and a subtle feedback/collaboration CTA.\n- Do not call it a new launch or release, mention a version, or invent features, metrics, or impact.\n\nOtherwise, if the release is a prerelease or its tag starts with v0., write a Phase Update & Architecture Review under 800 characters and ask a specific technical feedback question.\nOtherwise, write a Launch post under 800 characters following Hook -> Problem -> Tech Stack -> Impact -> Subtle Freelance/Collab CTA.\n\nAlways include the repository link: ${$('GitHub Release Webhook').item.json.body.repository.html_url}\nRepository: ${$('GitHub Release Webhook').item.json.body.repository.name}\nRelease tag: ${$('GitHub Release Webhook').item.json.body.release.tag_name}\nIs prerelease: ${$('GitHub Release Webhook').item.json.body.release.prerelease}\nRelease notes: ${$('GitHub Release Webhook').item.json.body.release.body || 'N/A'}\nDescription: ${$('GitHub Release Webhook').item.json.body.repository.description || 'N/A'}\nTopics: ${($('GitHub Release Webhook').item.json.body.repository.topics || []).join(', ')}\n\nREADME excerpt:\n${String($json.data || $json).slice(0, 4000)}` }] }] }) }}",
+        "options": {}
+      },
+      "id": "4",
+      "name": "Gemini Copywriter (Free Tier)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000,
+      "position": [
+        900,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "postText",
+              "name": "postText",
+              "value": "={{ $json.candidates[0].content.parts[0].text }}",
+              "type": "string"
+            },
+            {
+              "id": "repoName",
+              "name": "repoName",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.repository.name }}",
+              "type": "string"
+            },
+            {
+              "id": "version",
+              "name": "version",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.projectShowcase ? 'Spotlight' : $('GitHub Release Webhook').item.json.body.release.tag_name }}",
+              "type": "string"
+            },
+            {
+              "id": "badgeLabel",
+              "name": "badgeLabel",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.projectShowcase ? 'PROJECT' : 'RELEASE' }}",
+              "type": "string"
+            },
+            {
+              "id": "description",
+              "name": "description",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.repository.description || 'New release shipped on GitHub.' }}",
+              "type": "string"
+            },
+            {
+              "id": "tags",
+              "name": "tags",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.repository.topics || [$('GitHub Release Webhook').item.json.body.repository.language || 'Open Source'] }}",
+              "type": "array"
+            },
+            {
+              "id": "repoUrl",
+              "name": "repoUrl",
+              "value": "={{ $('GitHub Release Webhook').item.json.body.repository.html_url }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "5",
+      "name": "Prepare Post Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://card-generator:3000/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ repoName: $('Prepare Post Payload').item.json.repoName, version: $('Prepare Post Payload').item.json.version, badgeLabel: $('Prepare Post Payload').item.json.badgeLabel, description: $('Prepare Post Payload').item.json.description, tags: $('Prepare Post Payload').item.json.tags }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "6",
+      "name": "Generate Project Card (Free)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "message": "=The photo above contains the card and full LinkedIn draft for {{ $('Prepare Post Payload').item.json.repoName }}. Review it, then choose Approve & Post or Decline.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve & Post",
+            "disapproveLabel": "❌ Decline"
+          }
+        }
+      },
+      "id": "7",
+      "name": "Telegram Approval Gate",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.data.approved }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "8",
+      "name": "Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "postAs": "person",
+        "text": "={{ $('Prepare Post Payload').item.json.postText }}",
+        "shareMediaCategory": "IMAGE",
+        "binaryPropertyName": "data",
+        "person": "={{ $('Resolve LinkedIn Profile ID').item.json.linkedinPersonId }}"
+      },
+      "id": "9",
+      "name": "Publish to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        3320,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "text": "=✅ Published to LinkedIn: {{ $('Prepare Post Payload').item.json.repoName }}"
+      },
+      "id": "10",
+      "name": "Telegram Live Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst caption = `LinkedIn draft for ${item.json.repoName}\\n\\n${item.json.postText}`;\nif (caption.length > 1024) {\n  throw new Error(`Draft caption is ${caption.length} characters; Telegram photo captions allow at most 1024. Shorten the draft and retry.`);\n}\nreturn [{ json: { ...item.json, telegramDraftCaption: caption }, pairedItem: { item: 0 } }];"
+      },
+      "id": "11",
+      "name": "Validate Draft Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://card-generator:3000/render",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ repoName: $('Prepare Post Payload').item.json.repoName, version: $('Prepare Post Payload').item.json.version, badgeLabel: $('Prepare Post Payload').item.json.badgeLabel, description: $('Prepare Post Payload').item.json.description, tags: $('Prepare Post Payload').item.json.tags }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "12",
+      "name": "Generate Draft Card for Telegram (Free)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendPhoto",
+        "chatId": "={{ $vars.TELEGRAM_CHAT_ID || 'YOUR_TELEGRAM_CHAT_ID' }}",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "additionalFields": {
+          "caption": "={{ $('Validate Draft Caption').item.json.telegramDraftCaption }}"
+        }
+      },
+      "id": "13",
+      "name": "Send Draft Card to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1720,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.linkedin.com/v2/userinfo",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "linkedInOAuth2Api",
+        "options": {}
+      },
+      "id": "14",
+      "name": "Fetch LinkedIn Profile (OIDC)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2320,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ Boolean($json.id || $json.sub) }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "15",
+      "name": "LinkedIn OIDC Profile Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2520,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.linkedin.com/v2/me",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "linkedInOAuth2Api",
+        "options": {}
+      },
+      "id": "16",
+      "name": "Fetch LinkedIn Profile (Legacy)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2720,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const profile = $input.first().json;\nconst id = profile.id || profile.sub;\nif (!id || !String(id).trim()) {\n  throw new Error('LinkedIn profile lookup returned no person ID. Reconnect LinkedIn with profile access, then retry.');\n}\nreturn [{ json: { linkedinPersonId: String(id).trim() }, pairedItem: { item: 0 } }];"
+      },
+      "id": "17",
+      "name": "Resolve LinkedIn Profile ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "GitHub Release Webhook": {
+      "main": [
+        [
+          {
+            "node": "Only Published Releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Published Releases": {
+      "main": [
+        [
+          {
+            "node": "Fetch GitHub README",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Fetch GitHub README": {
+      "main": [
+        [
+          {
+            "node": "Gemini Copywriter (Free Tier)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Copywriter (Free Tier)": {
+      "main": [
+        [
+          {
+            "node": "Prepare Post Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Post Payload": {
+      "main": [
+        [
+          {
+            "node": "Validate Draft Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Approval Gate": {
+      "main": [
+        [
+          {
+            "node": "Is Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Approved?": {
+      "main": [
+        [
+          {
+            "node": "Fetch LinkedIn Profile (OIDC)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Generate Project Card (Free)": {
+      "main": [
+        [
+          {
+            "node": "Publish to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Telegram Live Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Draft Caption": {
+      "main": [
+        [
+          {
+            "node": "Generate Draft Card for Telegram (Free)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Draft Card for Telegram (Free)": {
+      "main": [
+        [
+          {
+            "node": "Send Draft Card to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Draft Card to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Telegram Approval Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch LinkedIn Profile (OIDC)": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn OIDC Profile Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn OIDC Profile Found?": {
+      "main": [
+        [
+          {
+            "node": "Resolve LinkedIn Profile ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch LinkedIn Profile (Legacy)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch LinkedIn Profile (Legacy)": {
+      "main": [
+        [
+          {
+            "node": "Resolve LinkedIn Profile ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve LinkedIn Profile ID": {
+      "main": [
+        [
+          {
+            "node": "Generate Project Card (Free)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

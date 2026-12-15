@@ -1,0 +1,214 @@
+{
+  "name": "Certifications & Courses to LinkedIn (Interactive Telegram Bot)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"]
+      },
+      "id": "1",
+      "name": "Telegram Trigger (/start)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [160, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ ($json.message.text || '').trim().toLowerCase() }}",
+              "operation": "equals",
+              "value2": "/start"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Is /start Command?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [380, 300]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $json.message.chat.id }}",
+        "message": "👋 Welcome back! Have you completed a new certification or course you'd like to post on LinkedIn?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "🎓 Yes, I finished one!",
+            "disapproveLabel": "❌ Not right now"
+          }
+        }
+      },
+      "id": "3",
+      "name": "Ask If Certificate Completed",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [620, 240]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.data.approved }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Wants to Post Certificate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [840, 240]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Telegram Trigger (/start)').item.json.message.chat.id }}",
+        "message": "Awesome! Forward or paste any context you have here (completion email text, course name, what you learned, or certificate link):",
+        "responseType": "freeText"
+      },
+      "id": "5",
+      "name": "Collect Certificate Context",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1080, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: `You are a developer ghostwriter helping an engineering student share a newly completed certification or course on LinkedIn.\n\nWrite a concise, authentic LinkedIn post (under 1,100 characters) that avoids generic \"I'm thrilled to announce\" clichés. Instead:\n1. Hook: What skill/course was just completed and why\n2. 2-3 concrete technical takeaways\n3. How you plan to apply it in real projects\n4. Subtle builder/learning CTA\n\nCertificate / Email / Context provided by user:\n${$json.data.text || JSON.stringify($json.data)}` }] }] }) }}",
+        "options": {}
+      },
+      "id": "6",
+      "name": "Gemini Certificate Writer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000,
+      "position": [1320, 180]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "postText",
+              "name": "postText",
+              "value": "={{ $json.candidates[0].content.parts[0].text }}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "7",
+      "name": "Extract Post Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1540, 180]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Telegram Trigger (/start)').item.json.message.chat.id }}",
+        "message": "=🎓 *Certification Post Ready*\n\n{{ $json.postText }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Approve & Post",
+            "disapproveLabel": "❌ Decline"
+          }
+        }
+      },
+      "id": "8",
+      "name": "Telegram Approval Gate",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1760, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.data.approved }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "9",
+      "name": "Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1980, 180]
+    },
+    {
+      "parameters": {
+        "postAs": "person",
+        "text": "={{ $('Extract Post Text').item.json.postText }}"
+      },
+      "id": "10",
+      "name": "Publish to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [2220, 120]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger (/start)').item.json.message.chat.id }}",
+        "text": "✅ Certification post published to LinkedIn!"
+      },
+      "id": "11",
+      "name": "Telegram Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2440, 120]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger (/start)": {
+      "main": [[{ "node": "Is /start Command?", "type": "main", "index": 0 }]]
+    },
+    "Is /start Command?": {
+      "main": [[{ "node": "Ask If Certificate Completed", "type": "main", "index": 0 }], []]
+    },
+    "Ask If Certificate Completed": {
+      "main": [[{ "node": "Wants to Post Certificate?", "type": "main", "index": 0 }]]
+    },
+    "Wants to Post Certificate?": {
+      "main": [[{ "node": "Collect Certificate Context", "type": "main", "index": 0 }], []]
+    },
+    "Collect Certificate Context": {
+      "main": [[{ "node": "Gemini Certificate Writer", "type": "main", "index": 0 }]]
+    },
+    "Gemini Certificate Writer": {
+      "main": [[{ "node": "Extract Post Text", "type": "main", "index": 0 }]]
+    },
+    "Extract Post Text": {
+      "main": [[{ "node": "Telegram Approval Gate", "type": "main", "index": 0 }]]
+    },
+    "Telegram Approval Gate": {
+      "main": [[{ "node": "Is Approved?", "type": "main", "index": 0 }]]
+    },
+    "Is Approved?": {
+      "main": [[{ "node": "Publish to LinkedIn", "type": "main", "index": 0 }], []]
+    },
+    "Publish to LinkedIn": {
+      "main": [[{ "node": "Telegram Confirmation", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,47 @@
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n-automation
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - N8N_WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-Asia/Kolkata}
+      - TZ=${GENERIC_TIMEZONE:-Asia/Kolkata}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/home/node/workflows:ro
+    depends_on:
+      - card-generator
+
+  # 100% Free Local Project Card Generator (SVG -> PNG, no paid APIs)
+  card-generator:
+    build: ./card-generator
+    container_name: n8n-card-generator
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - AUTHOR_NAME=${AUTHOR_NAME:-Developer}
+      - AUTHOR_HANDLE=${AUTHOR_HANDLE:-@dev}
+      - PORTFOLIO_TAGLINE=${PORTFOLIO_TAGLINE:-Building in Public | Open to Freelance}
+
+  # 100% Free Webhook Tunnel (Quick ephemeral URL; zero account required)
+  # For a static domain, replace command with:
+  #   tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: n8n-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://n8n:5678
+    depends_on:
+      - n8n
+
+volumes:
+  n8n_data:
