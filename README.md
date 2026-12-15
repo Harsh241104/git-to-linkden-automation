@@ -145,10 +145,19 @@ The `n8n_data` named volume stores n8n state and credentials. Back it up togethe
 - LinkedIn authorization can expire; reconnect the credential when n8n reports an authentication failure.
 - This Compose setup runs on the machine where Docker is running. It will not receive webhooks while that machine or the stack is offline.
 
+## Issue tracking
+
+Use the GitHub issue forms to report reproducible bugs or propose features. Bugs are labeled `bug`; feature proposals are labeled `enhancement`. Remove credentials, tokens, and personal data before attaching logs or screenshots.
+
 ## Repository layout
 
 ```text
 .
+├── .github/
+│   └── ISSUE_TEMPLATE/
+│       ├── bug_report.yml
+│       ├── config.yml
+│       └── feature_request.yml
 ├── .env.example
 ├── .gitignore
 ├── docker-compose.yml
